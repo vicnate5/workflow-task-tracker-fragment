@@ -1,0 +1,5 @@
+Bundle-Name: Custom Fragment Collection
+Bundle-SymbolicName: com.liferay.fragment.collection.custom
+Bundle-Version: 1.0.0
+-dsannotations-options: inherit
+

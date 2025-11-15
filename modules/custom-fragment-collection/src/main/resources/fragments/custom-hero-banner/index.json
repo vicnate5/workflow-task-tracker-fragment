@@ -1,0 +1,37 @@
+{
+	"fieldSets": [
+		{
+			"fields": [
+				{
+					"dataType": "string",
+					"defaultValue": "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+					"label": "Background Gradient",
+					"name": "backgroundGradient",
+					"type": "text"
+				},
+				{
+					"dataType": "string",
+					"defaultValue": "center",
+					"label": "Content Alignment",
+					"name": "contentAlignment",
+					"type": "select",
+					"typeOptions": {
+						"validValues": [
+							{
+								"value": "left"
+							},
+							{
+								"value": "center"
+							},
+							{
+								"value": "right"
+							}
+						]
+					}
+				}
+			],
+			"label": "Style"
+		}
+	]
+}
+
