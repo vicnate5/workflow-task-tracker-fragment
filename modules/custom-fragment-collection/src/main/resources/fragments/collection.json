@@ -1,5 +1,6 @@
 {
 	"description": "Custom Fragment Collection for Liferay DXP",
+	"fragmentCollectionKey": "custom-fragment-collection",
 	"name": "Custom Fragment Collection"
 }
 

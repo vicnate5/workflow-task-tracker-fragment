@@ -1,0 +1,379 @@
+/**
+ * Workflow Task Tracker Fragment JavaScript
+ * Fetches and displays workflow tasks assigned to the user and their roles
+ */
+
+(function() {
+	'use strict';
+
+	// Initialize when DOM is ready
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', init);
+	} else {
+		init();
+	}
+
+	function init() {
+		const trackers = document.querySelectorAll('.workflow-task-tracker');
+		
+		trackers.forEach(function(tracker) {
+			loadWorkflowTasks(tracker);
+		});
+	}
+
+	function loadWorkflowTasks(tracker) {
+		const assignedToMeContainer = tracker.querySelector('#tasks-assigned-to-me');
+		const assignedToRolesContainer = tracker.querySelector('#tasks-assigned-to-roles');
+
+		// Load tasks assigned to me
+		loadTasks('assigned-to-me', assignedToMeContainer);
+
+		// Load tasks assigned to my roles
+		loadTasks('assigned-to-roles', assignedToRolesContainer);
+	}
+
+	function loadTasks(type, container) {
+		if (!container) return;
+
+		// Get Liferay context
+		const themeDisplay = Liferay.ThemeDisplay;
+		if (!themeDisplay) {
+			showError(container, 'Liferay context not available');
+			return;
+		}
+
+		// Base API URL (note: server base already includes /o/headless-admin-workflow)
+		const serverBaseURL = '/o/headless-admin-workflow';
+
+		// Choose the correct endpoint based on the requested section
+		let apiPath;
+
+		if (type === 'assigned-to-me') {
+			// GET /v1.0/workflow-tasks/assigned-to-me
+			apiPath = '/v1.0/workflow-tasks/assigned-to-me';
+		}
+		else if (type === 'assigned-to-roles') {
+			// GET /v1.0/workflow-tasks/assigned-to-my-roles
+			apiPath = '/v1.0/workflow-tasks/assigned-to-my-roles';
+		}
+		else {
+			showError(container, 'Unknown task type');
+			return;
+		}
+
+		const apiURL = serverBaseURL + apiPath;
+
+		// Basic pagination
+		const params = new URLSearchParams();
+		params.append('page', '1');
+		params.append('pageSize', '20');
+
+		const fullURL = apiURL + '?' + params.toString();
+
+		// Debug logging
+		console.log('Fetching workflow tasks from:', fullURL);
+
+		// Use Liferay.Util.fetch if available, otherwise use standard fetch
+		const fetchFunction = (Liferay.Util && Liferay.Util.fetch) || fetch;
+
+		fetchFunction(fullURL, {
+			method: 'GET',
+			headers: {
+				'Accept': 'application/json',
+				'Content-Type': 'application/json'
+			},
+			credentials: 'include'
+		})
+			.then(function(response) {
+				console.log('Response status:', response.status, response.statusText);
+
+				if (!response.ok) {
+					return response.text().then(function(text) {
+						console.error('API Error Response:', text);
+						throw new Error('Failed to fetch workflow tasks: ' + response.status + ' - ' + text.substring(0, 200));
+					});
+				}
+
+				return response.json();
+			})
+			.then(function(data) {
+				console.log('API Response data:', data);
+
+				const tasks = data.items || [];
+				displayTasks(container, tasks);
+			})
+			.catch(function(error) {
+				console.error('Error loading workflow tasks:', error);
+				showError(container, 'Failed to load tasks. Please check console for details.');
+			});
+	}
+
+	function tryAlternativeEndpoint(type, container, themeDisplay) {
+		const baseURL = themeDisplay.getPathContext() || '';
+		
+		// Try using assigneeIds as query parameter instead of filter
+		const apiURL = baseURL + '/o/headless-admin-workflow/v1.0/workflow-tasks';
+		const params = new URLSearchParams();
+		
+		if (type === 'assigned-to-me') {
+			// Try with assigneeIds as direct parameter
+			params.append('assigneeIds', themeDisplay.getUserId());
+		} else if (type === 'assigned-to-roles') {
+			const roleIds = getUserRoleIds();
+			if (roleIds && roleIds.length > 0) {
+				roleIds.forEach(function(roleId) {
+					params.append('roleIds', roleId);
+				});
+			} else {
+				return Promise.reject(new Error('No roles assigned'));
+			}
+		}
+
+		// Don't use status filter, just get all tasks
+		params.append('pageSize', '20');
+		params.append('page', '1');
+
+		const fullURL = apiURL + '?' + params.toString();
+		console.log('Trying alternative endpoint:', fullURL);
+
+		const fetchFunction = (Liferay.Util && Liferay.Util.fetch) || fetch;
+		
+		return fetchFunction(fullURL, {
+			method: 'GET',
+			headers: {
+				'Accept': 'application/json',
+				'Content-Type': 'application/json'
+			},
+			credentials: 'include'
+		})
+		.then(function(response) {
+			console.log('Alternative endpoint response status:', response.status);
+			
+			if (!response.ok) {
+				return response.text().then(function(text) {
+					console.error('Alternative endpoint error:', text);
+					// Try one more time without any filters - just get all tasks and filter client-side
+					return tryGetAllTasks(type, container, themeDisplay);
+				});
+			}
+			return response.json();
+		})
+		.then(function(data) {
+			console.log('Alternative endpoint response:', data);
+			const tasks = data.items || data.data || (Array.isArray(data) ? data : []);
+			
+			// Filter tasks client-side if needed
+			const filteredTasks = filterTasksByType(tasks, type, themeDisplay);
+			displayTasks(container, Array.isArray(filteredTasks) ? filteredTasks : []);
+		});
+	}
+
+	function tryGetAllTasks(type, container, themeDisplay) {
+		const baseURL = themeDisplay.getPathContext() || '';
+		const apiURL = baseURL + '/o/headless-admin-workflow/v1.0/workflow-tasks';
+		const params = new URLSearchParams();
+		params.append('pageSize', '100');
+		params.append('page', '1');
+
+		const fullURL = apiURL + '?' + params.toString();
+		console.log('Trying to get all tasks:', fullURL);
+
+		const fetchFunction = (Liferay.Util && Liferay.Util.fetch) || fetch;
+		
+		return fetchFunction(fullURL, {
+			method: 'GET',
+			headers: {
+				'Accept': 'application/json',
+				'Content-Type': 'application/json'
+			},
+			credentials: 'include'
+		})
+		.then(function(response) {
+			if (!response.ok) {
+				return response.text().then(function(text) {
+					throw new Error('Failed to get tasks: ' + response.status + ' - ' + text.substring(0, 100));
+				});
+			}
+			return response.json();
+		})
+		.then(function(data) {
+			const allTasks = data.items || data.data || (Array.isArray(data) ? data : []);
+			const filteredTasks = filterTasksByType(allTasks, type, themeDisplay);
+			displayTasks(container, Array.isArray(filteredTasks) ? filteredTasks : []);
+		});
+	}
+
+	function filterTasksByType(tasks, type, themeDisplay) {
+		if (!tasks || !Array.isArray(tasks)) return [];
+		
+		return tasks.filter(function(task) {
+			if (type === 'assigned-to-me') {
+				// Check if task is assigned to current user
+				const assignees = task.assignees || [];
+				return assignees.some(function(assignee) {
+					return assignee.id === themeDisplay.getUserId() || 
+						   assignee.id === parseInt(themeDisplay.getUserId());
+				});
+			} else if (type === 'assigned-to-roles') {
+				// Check if task is assigned to user's roles
+				const roleIds = getUserRoleIds();
+				const assignees = task.assignees || [];
+				return assignees.some(function(assignee) {
+					return roleIds.includes(assignee.id) || roleIds.includes(parseInt(assignee.id));
+				});
+			}
+			return false;
+		});
+	}
+
+	function displayTasks(container, tasks) {
+		if (!container) return;
+
+		if (!tasks || tasks.length === 0) {
+			showEmpty(container, 'No tasks found');
+			return;
+		}
+
+		// Clear loading state
+		container.innerHTML = '';
+
+		// Create task items
+		tasks.forEach(function(task) {
+			const taskItem = createTaskItem(task);
+			container.appendChild(taskItem);
+		});
+	}
+
+	function createTaskItem(task) {
+		const item = document.createElement('div');
+		item.className = 'task-item';
+		
+		// Format dates
+		const lastActivityDate = formatDate(task.dateModified || task.dateCreated);
+		const dueDate = task.dueDate ? formatDate(task.dueDate) : 'No due date';
+		const isOverdue = task.dueDate && new Date(task.dueDate) < new Date();
+
+		// Get asset information
+		const assetType = getAssetTypeLabel(task.objectReviewed?.assetType || task.assetType || 'Unknown');
+		const assetTitle = task.objectReviewed?.title || task.assetTitle || task.name || 'Untitled';
+		const author = task.objectReviewed?.creator?.name || task.assetCreator || 'Unknown';
+
+		item.innerHTML = `
+			<div class="task-item-header">
+				<div>
+					<div class="task-asset-type">${escapeHtml(assetType)}</div>
+					<div class="task-title">${escapeHtml(assetTitle)}</div>
+				</div>
+			</div>
+			<div class="task-meta">
+				<div class="task-meta-item">
+					<span class="task-meta-label">Author:</span>
+					<span class="task-meta-value">${escapeHtml(author)}</span>
+				</div>
+				<div class="task-meta-item">
+					<span class="task-meta-label">Last Activity:</span>
+					<span class="task-meta-value">${lastActivityDate}</span>
+				</div>
+				<div class="task-meta-item">
+					<span class="task-meta-label">Due Date:</span>
+					<span class="task-meta-value task-due-date ${isOverdue ? 'overdue' : ''}">${dueDate}</span>
+				</div>
+			</div>
+		`;
+
+		// Add click handler to navigate to task
+		item.addEventListener('click', function() {
+			if (task.id || task.workflowTaskId) {
+				const themeDisplay = Liferay.ThemeDisplay;
+				const baseURL = themeDisplay.getPathContext() || '';
+				const taskId = task.id || task.workflowTaskId;
+				// Navigate to workflow task page
+				const taskURL = baseURL + '/workflow/tasks/' + taskId;
+				window.location.href = taskURL;
+			}
+		});
+
+		return item;
+	}
+
+	function getAssetTypeLabel(assetType) {
+		const typeMap = {
+			'com.liferay.journal.model.JournalArticle': 'Web Content',
+			'com.liferay.document.library.kernel.model.DLFileEntry': 'Document',
+			'com.liferay.blogs.model.BlogsEntry': 'Blog Entry',
+			'com.liferay.wiki.model.WikiPage': 'Wiki Page',
+			'com.liferay.portal.kernel.model.User': 'User',
+			'com.liferay.portal.kernel.model.Organization': 'Organization'
+		};
+		return typeMap[assetType] || assetType.split('.').pop() || 'Asset';
+	}
+
+	function getUserRoleIds() {
+		try {
+			const themeDisplay = Liferay.ThemeDisplay;
+			if (themeDisplay && themeDisplay.getUserRoles) {
+				const roles = themeDisplay.getUserRoles();
+				return roles ? roles.map(function(role) { return role.roleId; }) : [];
+			}
+		} catch (e) {
+			console.warn('Could not get user roles:', e);
+		}
+		return [];
+	}
+
+	function formatDate(dateString) {
+		if (!dateString) return 'N/A';
+		
+		try {
+			const date = new Date(dateString);
+			const now = new Date();
+			const diffMs = now - date;
+			const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+			if (diffDays === 0) {
+				return 'Today';
+			} else if (diffDays === 1) {
+				return 'Yesterday';
+			} else if (diffDays < 7) {
+				return diffDays + ' days ago';
+			} else {
+				return date.toLocaleDateString();
+			}
+		} catch (e) {
+			return dateString;
+		}
+	}
+
+	function escapeHtml(text) {
+		const div = document.createElement('div');
+		div.textContent = text;
+		return div.innerHTML;
+	}
+
+	function showEmpty(container, message) {
+		if (!container) return;
+		container.innerHTML = '<div class="empty-state">' + escapeHtml(message) + '</div>';
+	}
+
+	function showError(container, message) {
+		if (!container) return;
+		container.innerHTML = '<div class="error-state">' + escapeHtml(message) + '</div>';
+	}
+
+	// Export for Liferay Fragment Editor compatibility
+	if (typeof Liferay !== 'undefined') {
+		Liferay.on('fragment:loaded', function() {
+			init();
+		});
+	}
+
+	// Expose selected helpers for testing when running in a JS test environment
+	if (typeof window !== 'undefined') {
+		window.WorkflowTaskTracker = Object.assign({}, window.WorkflowTaskTracker, {
+			getAssetTypeLabel: getAssetTypeLabel,
+			getUserRoleIds: getUserRoleIds,
+			formatDate: formatDate,
+			filterTasksByType: filterTasksByType
+		});
+	}
+})();

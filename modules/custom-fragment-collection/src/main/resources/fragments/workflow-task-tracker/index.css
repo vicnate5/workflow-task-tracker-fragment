@@ -1,0 +1,178 @@
+.workflow-task-tracker {
+	padding: 4rem 2rem;
+	background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+	color: #ffffff;
+	border-radius: 8px;
+	margin: 2rem 0;
+	min-height: 400px;
+}
+
+.tracker-header {
+	text-align: center;
+	margin-bottom: 3rem;
+}
+
+.tracker-title {
+	font-size: 2.5rem;
+	font-weight: 700;
+	margin-bottom: 1rem;
+	line-height: 1.2;
+}
+
+.tracker-description {
+	font-size: 1.25rem;
+	line-height: 1.6;
+	opacity: 0.95;
+}
+
+.tracker-content {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 2rem;
+	margin-top: 2rem;
+}
+
+.task-section {
+	background: rgba(255, 255, 255, 0.1);
+	backdrop-filter: blur(10px);
+	border-radius: 8px;
+	padding: 1.5rem;
+	min-height: 300px;
+}
+
+.section-title {
+	font-size: 1.5rem;
+	font-weight: 600;
+	margin-bottom: 1.5rem;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.section-icon {
+	font-size: 1.75rem;
+}
+
+.task-list {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+
+.task-item {
+	background: rgba(255, 255, 255, 0.15);
+	border-radius: 6px;
+	padding: 1rem;
+	transition: all 0.3s ease;
+	cursor: pointer;
+}
+
+.task-item:hover {
+	background: rgba(255, 255, 255, 0.25);
+	transform: translateY(-2px);
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.task-item-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: start;
+	margin-bottom: 0.75rem;
+}
+
+.task-asset-type {
+	font-size: 0.75rem;
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+	background: rgba(255, 255, 255, 0.2);
+	padding: 0.25rem 0.5rem;
+	border-radius: 4px;
+	font-weight: 600;
+}
+
+.task-title {
+	font-size: 1.1rem;
+	font-weight: 600;
+	margin-bottom: 0.5rem;
+	line-height: 1.4;
+}
+
+.task-meta {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	font-size: 0.9rem;
+	opacity: 0.9;
+}
+
+.task-meta-item {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.task-meta-label {
+	font-weight: 600;
+	min-width: 100px;
+}
+
+.task-meta-value {
+	opacity: 0.95;
+}
+
+.task-due-date {
+	color: #ffd700;
+	font-weight: 600;
+}
+
+.task-due-date.overdue {
+	color: #ff6b6b;
+}
+
+.loading-state,
+.empty-state {
+	text-align: center;
+	padding: 2rem;
+	opacity: 0.8;
+	font-style: italic;
+}
+
+.error-state {
+	text-align: center;
+	padding: 2rem;
+	color: #ff6b6b;
+	background: rgba(255, 107, 107, 0.2);
+	border-radius: 6px;
+}
+
+@media (max-width: 768px) {
+	.workflow-task-tracker {
+		padding: 2rem 1rem;
+	}
+
+	.tracker-title {
+		font-size: 2rem;
+	}
+
+	.tracker-description {
+		font-size: 1rem;
+	}
+
+	.tracker-content {
+		grid-template-columns: 1fr;
+		gap: 1.5rem;
+	}
+
+	.task-section {
+		min-height: auto;
+	}
+
+	.task-item-header {
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	.task-meta-label {
+		min-width: 80px;
+	}
+}

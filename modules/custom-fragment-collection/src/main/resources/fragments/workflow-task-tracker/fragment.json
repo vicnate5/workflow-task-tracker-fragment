@@ -1,9 +1,10 @@
 {
 	"configurationPath": "index.json",
 	"cssPath": "index.css",
+	"fragmentEntryKey": "workflow-task-tracker",
 	"htmlPath": "index.html",
 	"jsPath": "index.js",
-	"name": "Custom Hero Banner",
+	"name": "Workflow Task Tracker",
 	"type": "component"
 }
 

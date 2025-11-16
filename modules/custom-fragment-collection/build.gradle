@@ -4,3 +4,17 @@ dependencies {
 	compileOnly group: "org.osgi", name: "osgi.core", version: "6.0.0"
 }
 
+task createFragmentZip(type: Zip) {
+	archiveFileName = "custom-fragment-collection.zip"
+	destinationDirectory = file("$projectDir")
+	
+	from("src/main/resources") {
+		include "fragments/**"
+		into "."
+	}
+	
+	doLast {
+		println "Created ${archiveFileName.get()} in ${destinationDirectory.get()}"
+	}
+}
+
