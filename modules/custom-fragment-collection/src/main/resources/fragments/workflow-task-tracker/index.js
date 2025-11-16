@@ -42,6 +42,14 @@
 			return;
 		}
 
+		// Check if user is a guest (not signed in)
+		// In Liferay, guests have userId of 0 or are not signed in
+		const isGuest = !themeDisplay.isSignedIn() || !themeDisplay.getUserId() || themeDisplay.getUserId() === '0' || parseInt(themeDisplay.getUserId()) === 0;
+		if (isGuest) {
+			showEmpty(container, 'Please sign in to view your workflow tasks.');
+			return;
+		}
+
 		// Base API URL (note: server base already includes /o/headless-admin-workflow)
 		const serverBaseURL = '/o/headless-admin-workflow';
 
@@ -100,11 +108,34 @@
 				console.log('API Response data:', data);
 
 				const tasks = data.items || [];
-				displayTasks(container, tasks);
+				// If no tasks, show friendly message instead of error
+				if (!tasks || tasks.length === 0) {
+					showEmpty(container, 'No workflow tasks are currently assigned.');
+				} else {
+					displayTasks(container, tasks);
+				}
 			})
 			.catch(function(error) {
 				console.error('Error loading workflow tasks:', error);
-				showError(container, 'Failed to load tasks. Please check console for details.');
+				
+				// Check if user is guest - show friendly message
+				// In Liferay, guests have userId of 0 or are not signed in
+				const isGuest = !themeDisplay.isSignedIn() || !themeDisplay.getUserId() || themeDisplay.getUserId() === '0' || parseInt(themeDisplay.getUserId()) === 0;
+				if (isGuest) {
+					showEmpty(container, 'Please sign in to view your workflow tasks.');
+					return;
+				}
+				
+				// Only show error for actual failures, not empty results
+				// If it's a 404 or empty response, show friendly message
+				if (error.message && (error.message.includes('404') || error.message.includes('NOT_FOUND'))) {
+					showEmpty(container, 'No workflow tasks are currently assigned.');
+				} else if (error.message && (error.message.includes('401') || error.message.includes('403') || error.message.includes('Unauthorized') || error.message.includes('Forbidden'))) {
+					// Authentication/authorization errors - likely guest user
+					showEmpty(container, 'Please sign in to view your workflow tasks.');
+				} else {
+					showError(container, 'Failed to load tasks. Please check console for details.');
+				}
 			});
 	}
 
@@ -164,7 +195,11 @@
 			
 			// Filter tasks client-side if needed
 			const filteredTasks = filterTasksByType(tasks, type, themeDisplay);
-			displayTasks(container, Array.isArray(filteredTasks) ? filteredTasks : []);
+			if (!filteredTasks || filteredTasks.length === 0) {
+				showEmpty(container, 'No workflow tasks are currently assigned.');
+			} else {
+				displayTasks(container, Array.isArray(filteredTasks) ? filteredTasks : []);
+			}
 		});
 	}
 
@@ -199,7 +234,11 @@
 		.then(function(data) {
 			const allTasks = data.items || data.data || (Array.isArray(data) ? data : []);
 			const filteredTasks = filterTasksByType(allTasks, type, themeDisplay);
-			displayTasks(container, Array.isArray(filteredTasks) ? filteredTasks : []);
+			if (!filteredTasks || filteredTasks.length === 0) {
+				showEmpty(container, 'No workflow tasks are currently assigned.');
+			} else {
+				displayTasks(container, Array.isArray(filteredTasks) ? filteredTasks : []);
+			}
 		});
 	}
 
@@ -230,7 +269,7 @@
 		if (!container) return;
 
 		if (!tasks || tasks.length === 0) {
-			showEmpty(container, 'No tasks found');
+			showEmpty(container, 'No workflow tasks are currently assigned.');
 			return;
 		}
 
