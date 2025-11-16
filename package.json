@@ -1,0 +1,21 @@
+{
+  "name": "fragment-contest",
+  "version": "1.0.0",
+  "description": "Liferay Workspace with custom fragment collection and workflow task tracker fragment",
+  "private": true,
+  "scripts": {
+    "test": "jest"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0"
+  },
+  "jest": {
+    "testEnvironment": "jsdom",
+    "testMatch": [
+      "**/modules/custom-fragment-collection/src/test/js/**/*.test.js"
+    ]
+  }
+}
+
+
