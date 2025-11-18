@@ -334,6 +334,10 @@
 					<span class="task-meta-value" data-author-placeholder>${escapeHtml(author)}</span>
 				</div>
 				<div class="task-meta-item">
+					<span class="task-meta-label">Task:</span>
+					<span class="task-meta-value">${escapeHtml(task.label || task.name || 'N/A')}</span>
+				</div>
+				<div class="task-meta-item">
 					<span class="task-meta-label">Last Activity:</span>
 					<span class="task-meta-value">${lastActivityDate}</span>
 				</div>
