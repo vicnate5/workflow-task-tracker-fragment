@@ -596,8 +596,19 @@
 				const baseURL = themeDisplay.getPathContext() || '';
 				const taskId = task.id || task.workflowTaskId;
 				
+				// Get the current page path (relative) to use as backURL
+				// Use pathname + search to get relative path, not full URL
+				// Remove leading slash to avoid double-encoding issues
+				// This ensures the back button works even after task transitions
+				let currentPath = window.location.pathname + (window.location.search || '');
+				// Remove leading slash if present, Liferay will add it back
+				if (currentPath.startsWith('/')) {
+					currentPath = currentPath.substring(1);
+				}
+				const encodedBackURL = encodeURIComponent(currentPath);
+				
 				// Navigate to workflow task page - use My Workflow Task portlet
-				// Format: /manage?p_p_id=com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet&p_p_lifecycle=0&p_p_state=normal&p_p_mode=view&_com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet_mvcPath=/edit_workflow_task.jsp&_com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet_workflowTaskId={taskId}
+				// Format: /manage?p_p_id=com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet&p_p_lifecycle=0&p_p_state=normal&p_p_mode=view&_com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet_mvcPath=/edit_workflow_task.jsp&_com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet_workflowTaskId={taskId}&_com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet_backURL={backURL}
 				const params = new URLSearchParams();
 				params.append('p_p_id', 'com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet');
 				params.append('p_p_lifecycle', '0');
@@ -605,6 +616,7 @@
 				params.append('p_p_mode', 'view');
 				params.append('_com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet_mvcPath', '/edit_workflow_task.jsp');
 				params.append('_com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet_workflowTaskId', taskId);
+				params.append('_com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet_backURL', encodedBackURL);
 				
 				const taskURL = baseURL + '/manage?' + params.toString();
 				window.location.href = taskURL;
