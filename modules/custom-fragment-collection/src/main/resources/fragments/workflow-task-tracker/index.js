@@ -181,7 +181,12 @@
 							}
 							
 							// Display with individual limits disabled, but track total for "View More"
-							displayTasksWithLimit(pendingContainer, pendingToShow, hasMoreTotal && (pendingToShow.length + completedToShow.length >= maxTotalTasks), type, totalTasks, maxTotalTasks);
+							// Show empty message for pending if no pending tasks but there are completed tasks
+							if (pendingToShow.length === 0 && completedToShow.length > 0) {
+								showEmpty(pendingContainer, 'No workflow tasks are currently pending.');
+							} else {
+								displayTasksWithLimit(pendingContainer, pendingToShow, hasMoreTotal && (pendingToShow.length + completedToShow.length >= maxTotalTasks), type, totalTasks, maxTotalTasks);
+							}
 							displayTasksWithLimit(completedContainer, completedToShow, false, type, totalTasks, maxTotalTasks);
 						}
 					}
@@ -338,8 +343,15 @@
 						}
 						
 						// Display with individual limits disabled, but track total for "View More"
-						displayTasksWithLimit(pendingContainer, Array.isArray(pendingToShow) ? pendingToShow : [], hasMoreTotal && (pendingToShow.length + completedToShow.length >= maxTotalTasks), type, totalTasks, maxTotalTasks);
-						displayTasksWithLimit(completedContainer, Array.isArray(completedToShow) ? completedToShow : [], false, type, totalTasks, maxTotalTasks);
+						// Show empty message for pending if no pending tasks but there are completed tasks
+						const pendingArray = Array.isArray(pendingToShow) ? pendingToShow : [];
+						const completedArray = Array.isArray(completedToShow) ? completedToShow : [];
+						if (pendingArray.length === 0 && completedArray.length > 0) {
+							showEmpty(pendingContainer, 'No workflow tasks are currently pending.');
+						} else {
+							displayTasksWithLimit(pendingContainer, pendingArray, hasMoreTotal && (pendingArray.length + completedArray.length >= maxTotalTasks), type, totalTasks, maxTotalTasks);
+						}
+						displayTasksWithLimit(completedContainer, completedArray, false, type, totalTasks, maxTotalTasks);
 					}
 				}
 			}
@@ -403,8 +415,15 @@
 					completedToShow = completedTasks.slice(0, remainingSlots);
 				}
 				
-				displayTasksWithLimit(pendingContainer, Array.isArray(pendingToShow) ? pendingToShow : [], hasMoreTotal && (pendingToShow.length + completedToShow.length >= maxTotalTasks), type, totalTasks, maxTotalTasks);
-				displayTasksWithLimit(completedContainer, Array.isArray(completedToShow) ? completedToShow : [], false, type, totalTasks, maxTotalTasks);
+				// Show empty message for pending if no pending tasks but there are completed tasks
+				const pendingArray = Array.isArray(pendingToShow) ? pendingToShow : [];
+				const completedArray = Array.isArray(completedToShow) ? completedToShow : [];
+				if (pendingArray.length === 0 && completedArray.length > 0) {
+					showEmpty(pendingContainer, 'No workflow tasks are currently pending.');
+				} else {
+					displayTasksWithLimit(pendingContainer, pendingArray, hasMoreTotal && (pendingArray.length + completedArray.length >= maxTotalTasks), type, totalTasks, maxTotalTasks);
+				}
+				displayTasksWithLimit(completedContainer, completedArray, false, type, totalTasks, maxTotalTasks);
 			}
 		});
 	}
