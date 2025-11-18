@@ -129,7 +129,7 @@
 				} else {
 					// For "assigned-to-roles", show all tasks (no completed section)
 					if (type === 'assigned-to-roles' || !completedContainer) {
-						displayTasks(pendingContainer, tasks);
+						displayTasks(pendingContainer, tasks, true, type);
 					} else {
 						// For "assigned-to-me", separate by completed status
 						const pendingTasks = tasks.filter(function(task) {
@@ -152,21 +152,37 @@
 							if (pendingTitle) {
 								pendingTitle.style.display = 'none';
 							}
-							// Show all tasks in pending container
-							displayTasks(pendingContainer, tasks);
+							// Show all tasks in pending container (with 5 limit)
+							displayTasks(pendingContainer, tasks, true, type);
 							if (completedContainer) {
 								showEmpty(completedContainer, '');
 							}
 						} else {
-							// Show pending and completed separately
+							// Show pending and completed separately with combined limit of 5
 							if (pendingSubsection) {
 								const pendingTitle = pendingSubsection.querySelector('.subsection-title');
 								if (pendingTitle) {
 									pendingTitle.style.display = 'block';
 								}
 							}
-							displayTasks(pendingContainer, pendingTasks);
-							displayTasks(completedContainer, completedTasks);
+							
+							// Apply combined limit of 5 tasks total across both sections
+							const maxTotalTasks = 5;
+							const totalTasks = pendingTasks.length + completedTasks.length;
+							const hasMoreTotal = totalTasks > maxTotalTasks;
+							
+							// Prioritize pending tasks, then completed
+							let pendingToShow = pendingTasks.slice(0, maxTotalTasks);
+							let completedToShow = [];
+							let remainingSlots = maxTotalTasks - pendingToShow.length;
+							
+							if (remainingSlots > 0) {
+								completedToShow = completedTasks.slice(0, remainingSlots);
+							}
+							
+							// Display with individual limits disabled, but track total for "View More"
+							displayTasksWithLimit(pendingContainer, pendingToShow, hasMoreTotal && (pendingToShow.length + completedToShow.length >= maxTotalTasks), type, totalTasks, maxTotalTasks);
+							displayTasksWithLimit(completedContainer, completedToShow, false, type, totalTasks, maxTotalTasks);
 						}
 					}
 				}
@@ -271,7 +287,7 @@
 			} else {
 				// For "assigned-to-roles", show all tasks (no completed section)
 				if (type === 'assigned-to-roles' || !completedContainer) {
-					displayTasks(pendingContainer, Array.isArray(filteredTasks) ? filteredTasks : []);
+					displayTasks(pendingContainer, Array.isArray(filteredTasks) ? filteredTasks : [], true, type);
 				} else {
 					// For "assigned-to-me", separate by completed status
 					const pendingTasks = filteredTasks.filter(function(task) {
@@ -294,19 +310,36 @@
 						if (pendingTitle) {
 							pendingTitle.style.display = 'none';
 						}
-						displayTasks(pendingContainer, Array.isArray(filteredTasks) ? filteredTasks : []);
+						displayTasks(pendingContainer, Array.isArray(filteredTasks) ? filteredTasks : [], true, type);
 						if (completedContainer) {
 							showEmpty(completedContainer, '');
 						}
 					} else {
+						// Show pending and completed separately with combined limit of 5
 						if (pendingSubsection) {
 							const pendingTitle = pendingSubsection.querySelector('.subsection-title');
 							if (pendingTitle) {
 								pendingTitle.style.display = 'block';
 							}
 						}
-						displayTasks(pendingContainer, Array.isArray(pendingTasks) ? pendingTasks : []);
-						displayTasks(completedContainer, Array.isArray(completedTasks) ? completedTasks : []);
+						
+						// Apply combined limit of 5 tasks total across both sections
+						const maxTotalTasks = 5;
+						const totalTasks = pendingTasks.length + completedTasks.length;
+						const hasMoreTotal = totalTasks > maxTotalTasks;
+						
+						// Prioritize pending tasks, then completed
+						let pendingToShow = pendingTasks.slice(0, maxTotalTasks);
+						let completedToShow = [];
+						let remainingSlots = maxTotalTasks - pendingToShow.length;
+						
+						if (remainingSlots > 0) {
+							completedToShow = completedTasks.slice(0, remainingSlots);
+						}
+						
+						// Display with individual limits disabled, but track total for "View More"
+						displayTasksWithLimit(pendingContainer, Array.isArray(pendingToShow) ? pendingToShow : [], hasMoreTotal && (pendingToShow.length + completedToShow.length >= maxTotalTasks), type, totalTasks, maxTotalTasks);
+						displayTasksWithLimit(completedContainer, Array.isArray(completedToShow) ? completedToShow : [], false, type, totalTasks, maxTotalTasks);
 					}
 				}
 			}
@@ -348,7 +381,7 @@
 				showEmpty(pendingContainer, 'No workflow tasks are currently assigned.');
 				showEmpty(completedContainer, 'No completed tasks.');
 			} else {
-				// Separate tasks by completed status
+				// Separate tasks by completed status with combined limit of 5
 				const pendingTasks = filteredTasks.filter(function(task) {
 					return !task.completed;
 				});
@@ -356,8 +389,22 @@
 					return task.completed === true;
 				});
 				
-				displayTasks(pendingContainer, Array.isArray(pendingTasks) ? pendingTasks : []);
-				displayTasks(completedContainer, Array.isArray(completedTasks) ? completedTasks : []);
+				// Apply combined limit of 5 tasks total across both sections
+				const maxTotalTasks = 5;
+				const totalTasks = pendingTasks.length + completedTasks.length;
+				const hasMoreTotal = totalTasks > maxTotalTasks;
+				
+				// Prioritize pending tasks, then completed
+				let pendingToShow = pendingTasks.slice(0, maxTotalTasks);
+				let completedToShow = [];
+				let remainingSlots = maxTotalTasks - pendingToShow.length;
+				
+				if (remainingSlots > 0) {
+					completedToShow = completedTasks.slice(0, remainingSlots);
+				}
+				
+				displayTasksWithLimit(pendingContainer, Array.isArray(pendingToShow) ? pendingToShow : [], hasMoreTotal && (pendingToShow.length + completedToShow.length >= maxTotalTasks), type, totalTasks, maxTotalTasks);
+				displayTasksWithLimit(completedContainer, Array.isArray(completedToShow) ? completedToShow : [], false, type, totalTasks, maxTotalTasks);
 			}
 		});
 	}
@@ -385,7 +432,7 @@
 		});
 	}
 
-	function displayTasks(container, tasks) {
+	function displayTasks(container, tasks, showViewMore, type) {
 		if (!container) return;
 
 		if (!tasks || tasks.length === 0) {
@@ -396,11 +443,62 @@
 		// Clear loading state
 		container.innerHTML = '';
 
+		// Limit to 5 most recent tasks
+		const maxTasks = 5;
+		const tasksToShow = tasks.slice(0, maxTasks);
+		const hasMore = tasks.length > maxTasks;
+
 		// Create task items
+		tasksToShow.forEach(function(task) {
+			const taskItem = createTaskItem(task);
+			container.appendChild(taskItem);
+		});
+
+		// Add "View More" link if there are more tasks
+		if (hasMore && showViewMore) {
+			const viewMoreLink = document.createElement('div');
+			viewMoreLink.className = 'view-more-link';
+			const themeDisplay = Liferay.ThemeDisplay;
+			const baseURL = themeDisplay ? (themeDisplay.getPathContext() || '') : '';
+			const currentURL = window.location.href;
+			const encodedBackURL = encodeURIComponent(currentURL);
+			const viewMoreURL = baseURL + '/manage?p_p_id=com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet&p_p_lifecycle=0&_com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet_backURL=' + encodedBackURL;
+			
+			viewMoreLink.innerHTML = '<a href="' + viewMoreURL + '" class="view-more-button">View More (' + (tasks.length - maxTasks) + ' more)</a>';
+			container.appendChild(viewMoreLink);
+		}
+	}
+
+	function displayTasksWithLimit(container, tasks, showViewMore, type, totalTasks, maxTotalTasks) {
+		if (!container) return;
+
+		if (!tasks || tasks.length === 0) {
+			// Don't show empty state if this is part of a combined display
+			return;
+		}
+
+		// Clear loading state
+		container.innerHTML = '';
+
+		// Create task items (tasks are already limited)
 		tasks.forEach(function(task) {
 			const taskItem = createTaskItem(task);
 			container.appendChild(taskItem);
 		});
+
+		// Add "View More" link only once (on the last container that has tasks)
+		if (showViewMore && tasks.length > 0) {
+			const viewMoreLink = document.createElement('div');
+			viewMoreLink.className = 'view-more-link';
+			const themeDisplay = Liferay.ThemeDisplay;
+			const baseURL = themeDisplay ? (themeDisplay.getPathContext() || '') : '';
+			const currentURL = window.location.href;
+			const encodedBackURL = encodeURIComponent(currentURL);
+			const viewMoreURL = baseURL + '/manage?p_p_id=com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet&p_p_lifecycle=0&_com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet_backURL=' + encodedBackURL;
+			
+			viewMoreLink.innerHTML = '<a href="' + viewMoreURL + '" class="view-more-button">View More (' + (totalTasks - maxTotalTasks) + ' more)</a>';
+			container.appendChild(viewMoreLink);
+		}
 	}
 
 	function createTaskItem(task) {
