@@ -22,23 +22,30 @@
 	}
 
 	function loadWorkflowTasks(tracker) {
-		const assignedToMeContainer = tracker.querySelector('#tasks-assigned-to-me');
+		const assignedToMePendingContainer = tracker.querySelector('#tasks-assigned-to-me-pending');
+		const assignedToMeCompletedContainer = tracker.querySelector('#tasks-assigned-to-me-completed');
+		const assignedToMePendingSubsection = assignedToMePendingContainer ? assignedToMePendingContainer.closest('.task-subsection') : null;
+		const assignedToMeCompletedSubsection = assignedToMeCompletedContainer ? assignedToMeCompletedContainer.closest('.task-subsection') : null;
 		const assignedToRolesContainer = tracker.querySelector('#tasks-assigned-to-roles');
 
-		// Load tasks assigned to me
-		loadTasks('assigned-to-me', assignedToMeContainer);
+		// Load tasks assigned to me (both pending and completed)
+		loadTasks('assigned-to-me', assignedToMePendingContainer, assignedToMeCompletedContainer, assignedToMePendingSubsection, assignedToMeCompletedSubsection);
 
-		// Load tasks assigned to my roles
-		loadTasks('assigned-to-roles', assignedToRolesContainer);
+		// Load tasks assigned to my roles (only pending, no completed section)
+		loadTasks('assigned-to-roles', assignedToRolesContainer, null, null, null);
 	}
 
-	function loadTasks(type, container) {
-		if (!container) return;
+	function loadTasks(type, pendingContainer, completedContainer, pendingSubsection, completedSubsection) {
+		// For "assigned-to-roles", only pendingContainer is provided
+		if (!pendingContainer) return;
 
 		// Get Liferay context
 		const themeDisplay = Liferay.ThemeDisplay;
 		if (!themeDisplay) {
-			showError(container, 'Liferay context not available');
+			showError(pendingContainer, 'Liferay context not available');
+			if (completedContainer) {
+				showError(completedContainer, 'Liferay context not available');
+			}
 			return;
 		}
 
@@ -46,7 +53,8 @@
 		// In Liferay, guests have userId of 0 or are not signed in
 		const isGuest = !themeDisplay.isSignedIn() || !themeDisplay.getUserId() || themeDisplay.getUserId() === '0' || parseInt(themeDisplay.getUserId()) === 0;
 		if (isGuest) {
-			showEmpty(container, 'Please sign in to view your workflow tasks.');
+			showEmpty(pendingContainer, 'Please sign in to view your workflow tasks.');
+			showEmpty(completedContainer, 'Please sign in to view your workflow tasks.');
 			return;
 		}
 
@@ -65,7 +73,10 @@
 			apiPath = '/v1.0/workflow-tasks/assigned-to-my-roles';
 		}
 		else {
-			showError(container, 'Unknown task type');
+			showError(pendingContainer, 'Unknown task type');
+			if (completedContainer) {
+				showError(completedContainer, 'Unknown task type');
+			}
 			return;
 		}
 
@@ -111,9 +122,53 @@
 				const tasks = data.items || [];
 				// If no tasks, show friendly message instead of error
 				if (!tasks || tasks.length === 0) {
-					showEmpty(container, 'No workflow tasks are currently assigned.');
+					showEmpty(pendingContainer, 'No workflow tasks are currently assigned.');
+					if (completedContainer) {
+						showEmpty(completedContainer, 'No completed tasks.');
+					}
 				} else {
-					displayTasks(container, tasks);
+					// For "assigned-to-roles", show all tasks (no completed section)
+					if (type === 'assigned-to-roles' || !completedContainer) {
+						displayTasks(pendingContainer, tasks);
+					} else {
+						// For "assigned-to-me", separate by completed status
+						const pendingTasks = tasks.filter(function(task) {
+							return !task.completed;
+						});
+						const completedTasks = tasks.filter(function(task) {
+							return task.completed === true;
+						});
+						
+						// Hide completed subsection if no completed tasks
+						if (completedTasks.length === 0 && completedSubsection) {
+							completedSubsection.style.display = 'none';
+						} else if (completedSubsection) {
+							completedSubsection.style.display = 'block';
+						}
+						
+						// Hide pending subsection title if no completed tasks (show all in one list)
+						if (completedTasks.length === 0 && pendingSubsection) {
+							const pendingTitle = pendingSubsection.querySelector('.subsection-title');
+							if (pendingTitle) {
+								pendingTitle.style.display = 'none';
+							}
+							// Show all tasks in pending container
+							displayTasks(pendingContainer, tasks);
+							if (completedContainer) {
+								showEmpty(completedContainer, '');
+							}
+						} else {
+							// Show pending and completed separately
+							if (pendingSubsection) {
+								const pendingTitle = pendingSubsection.querySelector('.subsection-title');
+								if (pendingTitle) {
+									pendingTitle.style.display = 'block';
+								}
+							}
+							displayTasks(pendingContainer, pendingTasks);
+							displayTasks(completedContainer, completedTasks);
+						}
+					}
 				}
 			})
 			.catch(function(error) {
@@ -123,24 +178,36 @@
 				// In Liferay, guests have userId of 0 or are not signed in
 				const isGuest = !themeDisplay.isSignedIn() || !themeDisplay.getUserId() || themeDisplay.getUserId() === '0' || parseInt(themeDisplay.getUserId()) === 0;
 				if (isGuest) {
-					showEmpty(container, 'Please sign in to view your workflow tasks.');
+					showEmpty(pendingContainer, 'Please sign in to view your workflow tasks.');
+					if (completedContainer) {
+						showEmpty(completedContainer, 'Please sign in to view your workflow tasks.');
+					}
 					return;
 				}
 				
 				// Only show error for actual failures, not empty results
 				// If it's a 404 or empty response, show friendly message
 				if (error.message && (error.message.includes('404') || error.message.includes('NOT_FOUND'))) {
-					showEmpty(container, 'No workflow tasks are currently assigned.');
+					showEmpty(pendingContainer, 'No workflow tasks are currently assigned.');
+					if (completedContainer) {
+						showEmpty(completedContainer, 'No completed tasks.');
+					}
 				} else if (error.message && (error.message.includes('401') || error.message.includes('403') || error.message.includes('Unauthorized') || error.message.includes('Forbidden'))) {
 					// Authentication/authorization errors - likely guest user
-					showEmpty(container, 'Please sign in to view your workflow tasks.');
+					showEmpty(pendingContainer, 'Please sign in to view your workflow tasks.');
+					if (completedContainer) {
+						showEmpty(completedContainer, 'Please sign in to view your workflow tasks.');
+					}
 				} else {
-					showError(container, 'Failed to load tasks. Please check console for details.');
+					showError(pendingContainer, 'Failed to load tasks. Please check console for details.');
+					if (completedContainer) {
+						showError(completedContainer, 'Failed to load tasks. Please check console for details.');
+					}
 				}
 			});
 	}
 
-	function tryAlternativeEndpoint(type, container, themeDisplay) {
+	function tryAlternativeEndpoint(type, pendingContainer, completedContainer, pendingSubsection, completedSubsection, themeDisplay) {
 		const baseURL = themeDisplay.getPathContext() || '';
 		
 		// Try using assigneeIds as query parameter instead of filter
@@ -185,7 +252,7 @@
 				return response.text().then(function(text) {
 					console.error('Alternative endpoint error:', text);
 					// Try one more time without any filters - just get all tasks and filter client-side
-					return tryGetAllTasks(type, container, themeDisplay);
+					return tryGetAllTasks(type, pendingContainer, completedContainer, pendingSubsection, completedSubsection, themeDisplay);
 				});
 			}
 			return response.json();
@@ -197,14 +264,56 @@
 			// Filter tasks client-side if needed
 			const filteredTasks = filterTasksByType(tasks, type, themeDisplay);
 			if (!filteredTasks || filteredTasks.length === 0) {
-				showEmpty(container, 'No workflow tasks are currently assigned.');
+				showEmpty(pendingContainer, 'No workflow tasks are currently assigned.');
+				if (completedContainer) {
+					showEmpty(completedContainer, 'No completed tasks.');
+				}
 			} else {
-				displayTasks(container, Array.isArray(filteredTasks) ? filteredTasks : []);
+				// For "assigned-to-roles", show all tasks (no completed section)
+				if (type === 'assigned-to-roles' || !completedContainer) {
+					displayTasks(pendingContainer, Array.isArray(filteredTasks) ? filteredTasks : []);
+				} else {
+					// For "assigned-to-me", separate by completed status
+					const pendingTasks = filteredTasks.filter(function(task) {
+						return !task.completed;
+					});
+					const completedTasks = filteredTasks.filter(function(task) {
+						return task.completed === true;
+					});
+					
+					// Hide completed subsection if no completed tasks
+					if (completedTasks.length === 0 && completedSubsection) {
+						completedSubsection.style.display = 'none';
+					} else if (completedSubsection) {
+						completedSubsection.style.display = 'block';
+					}
+					
+					// Hide pending subsection title if no completed tasks (show all in one list)
+					if (completedTasks.length === 0 && pendingSubsection) {
+						const pendingTitle = pendingSubsection.querySelector('.subsection-title');
+						if (pendingTitle) {
+							pendingTitle.style.display = 'none';
+						}
+						displayTasks(pendingContainer, Array.isArray(filteredTasks) ? filteredTasks : []);
+						if (completedContainer) {
+							showEmpty(completedContainer, '');
+						}
+					} else {
+						if (pendingSubsection) {
+							const pendingTitle = pendingSubsection.querySelector('.subsection-title');
+							if (pendingTitle) {
+								pendingTitle.style.display = 'block';
+							}
+						}
+						displayTasks(pendingContainer, Array.isArray(pendingTasks) ? pendingTasks : []);
+						displayTasks(completedContainer, Array.isArray(completedTasks) ? completedTasks : []);
+					}
+				}
 			}
 		});
 	}
 
-	function tryGetAllTasks(type, container, themeDisplay) {
+	function tryGetAllTasks(type, pendingContainer, completedContainer, pendingSubsection, completedSubsection, themeDisplay) {
 		const baseURL = themeDisplay.getPathContext() || '';
 		const apiURL = baseURL + '/o/headless-admin-workflow/v1.0/workflow-tasks';
 		const params = new URLSearchParams();
@@ -236,9 +345,19 @@
 			const allTasks = data.items || data.data || (Array.isArray(data) ? data : []);
 			const filteredTasks = filterTasksByType(allTasks, type, themeDisplay);
 			if (!filteredTasks || filteredTasks.length === 0) {
-				showEmpty(container, 'No workflow tasks are currently assigned.');
+				showEmpty(pendingContainer, 'No workflow tasks are currently assigned.');
+				showEmpty(completedContainer, 'No completed tasks.');
 			} else {
-				displayTasks(container, Array.isArray(filteredTasks) ? filteredTasks : []);
+				// Separate tasks by completed status
+				const pendingTasks = filteredTasks.filter(function(task) {
+					return !task.completed;
+				});
+				const completedTasks = filteredTasks.filter(function(task) {
+					return task.completed === true;
+				});
+				
+				displayTasks(pendingContainer, Array.isArray(pendingTasks) ? pendingTasks : []);
+				displayTasks(completedContainer, Array.isArray(completedTasks) ? completedTasks : []);
 			}
 		});
 	}
@@ -270,7 +389,7 @@
 		if (!container) return;
 
 		if (!tasks || tasks.length === 0) {
-			showEmpty(container, 'No workflow tasks are currently assigned.');
+			showEmpty(container, 'No tasks in this category.');
 			return;
 		}
 
@@ -286,7 +405,7 @@
 
 	function createTaskItem(task) {
 		const item = document.createElement('div');
-		item.className = 'task-item';
+		item.className = 'task-item' + (task.completed ? ' task-completed' : '');
 		
 		// Format dates
 		const lastActivityDate = formatDate(task.dateModified || task.dateCreated);
