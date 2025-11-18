@@ -71,10 +71,11 @@
 
 		const apiURL = serverBaseURL + apiPath;
 
-		// Basic pagination
+		// Basic pagination and nested fields
 		const params = new URLSearchParams();
 		params.append('page', '1');
 		params.append('pageSize', '20');
+		params.append('nestedFields', 'workflowInstance');
 
 		const fullURL = apiURL + '?' + params.toString();
 
@@ -294,9 +295,32 @@
 
 		// Get asset information
 		const assetType = getAssetTypeLabel(task.objectReviewed?.assetType || task.assetType || 'Unknown');
-		const assetTitle = task.objectReviewed?.title || task.assetTitle || task.name || 'Untitled';
-		const author = task.objectReviewed?.creator?.name || task.assetCreator || 'Unknown';
-
+		const assetTitle = task.objectReviewed?.assetTitle || task.objectReviewed?.title || task.assetTitle || task.name || 'Untitled';
+		
+		// Try multiple fields for author information
+		// Check task.creator first (if available directly on the task)
+		let author = 'N/A';
+		if (task.creator?.name) {
+			author = task.creator.name;
+		} else if (task.creator?.givenName && task.creator?.familyName) {
+			author = task.creator.givenName + ' ' + task.creator.familyName;
+		} else if (task.workflowInstance?.creator?.name) {
+			// Check nested workflowInstance (if expanded via nestedFields parameter)
+			author = task.workflowInstance.creator.name;
+		} else if (task.workflowInstance?.creator?.givenName && task.workflowInstance?.creator?.familyName) {
+			author = task.workflowInstance.creator.givenName + ' ' + task.workflowInstance.creator.familyName;
+		} else if (task.workflowInstance?.objectReviewed?.creator?.name) {
+			author = task.workflowInstance.objectReviewed.creator.name;
+		} else if (task.workflowInstance?.objectReviewed?.creator?.givenName && task.workflowInstance?.objectReviewed?.creator?.familyName) {
+			author = task.workflowInstance.objectReviewed.creator.givenName + ' ' + task.workflowInstance.objectReviewed.creator.familyName;
+		} else if (task.objectReviewed?.creator?.name) {
+			author = task.objectReviewed.creator.name;
+		} else if (task.objectReviewed?.creator?.givenName && task.objectReviewed?.creator?.familyName) {
+			author = task.objectReviewed.creator.givenName + ' ' + task.objectReviewed.creator.familyName;
+		} else if (task.assetCreator) {
+			author = task.assetCreator;
+		}
+		
 		item.innerHTML = `
 			<div class="task-item-header">
 				<div>
@@ -307,7 +331,7 @@
 			<div class="task-meta">
 				<div class="task-meta-item">
 					<span class="task-meta-label">Author:</span>
-					<span class="task-meta-value">${escapeHtml(author)}</span>
+					<span class="task-meta-value" data-author-placeholder>${escapeHtml(author)}</span>
 				</div>
 				<div class="task-meta-item">
 					<span class="task-meta-label">Last Activity:</span>
@@ -320,14 +344,48 @@
 			</div>
 		`;
 
+		// If we still don't have author, try to fetch it from the asset
+		// The UI shows the blog author, so we need to fetch the actual blog posting
+		// Use the asset title to search for the blog posting since assetId might not match
+		if (author === 'N/A' && task.objectReviewed?.id && task.objectReviewed?.assetType) {
+			fetchAssetCreatorFromAsset(task.objectReviewed.id, task.objectReviewed.assetType, task.objectReviewed.resourceType, assetTitle, function(creatorName) {
+				if (creatorName) {
+					const authorElement = item.querySelector('[data-author-placeholder]');
+					if (authorElement && authorElement.textContent === 'N/A') {
+						authorElement.textContent = creatorName;
+					}
+				}
+			});
+		} else if (author === 'N/A' && task.workflowInstanceId && !task.workflowInstance) {
+			// Fallback: try to fetch creator from workflow instance API
+			fetchCreatorFromWorkflowInstance(task.workflowInstanceId, function(creatorName) {
+				if (creatorName) {
+					const authorElement = item.querySelector('[data-author-placeholder]');
+					if (authorElement && authorElement.textContent === 'N/A') {
+						authorElement.textContent = creatorName;
+					}
+				}
+			});
+		}
+
 		// Add click handler to navigate to task
 		item.addEventListener('click', function() {
 			if (task.id || task.workflowTaskId) {
 				const themeDisplay = Liferay.ThemeDisplay;
 				const baseURL = themeDisplay.getPathContext() || '';
 				const taskId = task.id || task.workflowTaskId;
-				// Navigate to workflow task page
-				const taskURL = baseURL + '/workflow/tasks/' + taskId;
+				
+				// Navigate to workflow task page - use My Workflow Task portlet
+				// Format: /manage?p_p_id=com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet&p_p_lifecycle=0&p_p_state=normal&p_p_mode=view&_com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet_mvcPath=/edit_workflow_task.jsp&_com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet_workflowTaskId={taskId}
+				const params = new URLSearchParams();
+				params.append('p_p_id', 'com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet');
+				params.append('p_p_lifecycle', '0');
+				params.append('p_p_state', 'normal');
+				params.append('p_p_mode', 'view');
+				params.append('_com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet_mvcPath', '/edit_workflow_task.jsp');
+				params.append('_com_liferay_portal_workflow_task_web_portlet_MyWorkflowTaskPortlet_workflowTaskId', taskId);
+				
+				const taskURL = baseURL + '/manage?' + params.toString();
 				window.location.href = taskURL;
 			}
 		});
@@ -397,6 +455,182 @@
 	function showError(container, message) {
 		if (!container) return;
 		container.innerHTML = '<div class="error-state">' + escapeHtml(message) + '</div>';
+	}
+
+	function fetchAssetCreatorFromAsset(assetId, assetType, resourceType, assetTitle, callback) {
+		if (!assetId || !callback) return;
+		
+		try {
+			const themeDisplay = Liferay.ThemeDisplay;
+			if (!themeDisplay) return;
+			
+			const baseURL = themeDisplay.getPathContext() || '';
+			const siteId = themeDisplay.getScopeGroupId();
+			
+			const fetchFunction = (Liferay.Util && Liferay.Util.fetch) || fetch;
+			
+			// For BlogPosting, use headless-delivery API
+			if (resourceType === 'BlogPosting' || assetType === 'Blogs Entry') {
+				// Use headless-delivery API for blog postings
+				const directURL = baseURL + '/o/headless-delivery/v1.0/blog-postings/' + assetId;
+				
+				fetchFunction(directURL, {
+					method: 'GET',
+					headers: {
+						'Accept': 'application/json',
+						'Content-Type': 'application/json'
+					},
+					credentials: 'include'
+				})
+				.then(function(response) {
+					if (response.ok) {
+						return response.json();
+					}
+					// If direct fetch fails with 404, the headless-blogs API might not be available
+					// or the endpoint structure is different. Return null to gracefully fail.
+					console.debug('Blog posting API not available or endpoint not found:', response.status);
+					return null;
+				})
+				.then(function(data) {
+					if (!data) return;
+					
+					// Try to extract creator name from various possible fields
+					let creatorName = null;
+					if (data.creator?.name) {
+						creatorName = data.creator.name;
+					} else if (data.creator?.givenName && data.creator?.familyName) {
+						creatorName = data.creator.givenName + ' ' + data.creator.familyName;
+					} else if (data.author?.name) {
+						creatorName = data.author.name;
+					} else if (data.creatorName) {
+						creatorName = data.creatorName;
+					}
+					
+					if (creatorName) {
+						callback(creatorName);
+					}
+				})
+				.catch(function(error) {
+					console.debug('Could not fetch asset creator:', error);
+				});
+			} else {
+				// For other asset types, try content elements or documents API
+				let apiURL = null;
+				if (resourceType === 'Document' || assetType === 'Document') {
+					apiURL = baseURL + '/o/headless-delivery/v1.0/sites/' + siteId + '/documents/' + assetId;
+				} else {
+					apiURL = baseURL + '/o/headless-delivery/v1.0/sites/' + siteId + '/content-elements/' + assetId;
+				}
+				
+				if (apiURL) {
+					fetchFunction(apiURL, {
+						method: 'GET',
+						headers: {
+							'Accept': 'application/json',
+							'Content-Type': 'application/json'
+						},
+						credentials: 'include'
+					})
+					.then(function(response) {
+						if (!response.ok) return null;
+						return response.json();
+					})
+					.then(function(data) {
+						if (!data) return;
+						
+						let creatorName = null;
+						if (data.creator?.name) {
+							creatorName = data.creator.name;
+						} else if (data.creator?.givenName && data.creator?.familyName) {
+							creatorName = data.creator.givenName + ' ' + data.creator.familyName;
+						} else if (data.author?.name) {
+							creatorName = data.author.name;
+						} else if (data.creatorName) {
+							creatorName = data.creatorName;
+						}
+						
+						if (creatorName) {
+							callback(creatorName);
+						}
+					})
+					.catch(function(error) {
+						console.debug('Could not fetch asset creator:', error);
+					});
+				}
+			}
+		} catch (e) {
+			console.debug('Error fetching asset creator:', e);
+		}
+	}
+
+	function fetchCreatorFromWorkflowInstance(workflowInstanceId, callback) {
+		if (!workflowInstanceId || !callback) return;
+		
+		try {
+			const themeDisplay = Liferay.ThemeDisplay;
+			if (!themeDisplay) return;
+			
+			const baseURL = themeDisplay.getPathContext() || '';
+			const apiURL = baseURL + '/o/headless-admin-workflow/v1.0/workflow-instances/' + workflowInstanceId;
+			
+			const fetchFunction = (Liferay.Util && Liferay.Util.fetch) || fetch;
+			
+			fetchFunction(apiURL, {
+				method: 'GET',
+				headers: {
+					'Accept': 'application/json',
+					'Content-Type': 'application/json'
+				},
+				credentials: 'include'
+			})
+			.then(function(response) {
+				if (!response.ok) {
+					console.debug('Workflow instance API response not OK:', response.status);
+					return null;
+				}
+				return response.json();
+			})
+			.then(function(data) {
+				if (!data) return;
+				
+				// Try to extract creator name from various possible fields
+				let creatorName = null;
+				
+				// Check workflow instance creator
+				if (data.creator?.name) {
+					creatorName = data.creator.name;
+				} else if (data.creator?.givenName && data.creator?.familyName) {
+					creatorName = data.creator.givenName + ' ' + data.creator.familyName;
+				}
+				
+				// Check objectReviewed creator
+				if (!creatorName && data.objectReviewed?.creator?.name) {
+					creatorName = data.objectReviewed.creator.name;
+				} else if (!creatorName && data.objectReviewed?.creator?.givenName && data.objectReviewed?.creator?.familyName) {
+					creatorName = data.objectReviewed.creator.givenName + ' ' + data.objectReviewed.creator.familyName;
+				}
+				
+				// Check author field
+				if (!creatorName && data.author?.name) {
+					creatorName = data.author.name;
+				}
+				
+				// Check creatorName field
+				if (!creatorName && data.creatorName) {
+					creatorName = data.creatorName;
+				}
+				
+				if (creatorName) {
+					callback(creatorName);
+				}
+			})
+			.catch(function(error) {
+				// Silently fail - we'll just show N/A
+				console.debug('Could not fetch creator from workflow instance:', error);
+			});
+		} catch (e) {
+			console.debug('Error fetching creator from workflow instance:', e);
+		}
 	}
 
 	// Export for Liferay Fragment Editor compatibility
