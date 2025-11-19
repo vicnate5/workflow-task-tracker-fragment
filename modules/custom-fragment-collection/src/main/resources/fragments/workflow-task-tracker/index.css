@@ -76,6 +76,11 @@
 	gap: 1rem;
 }
 
+/* Align right column task-list with left column's subsection title */
+.task-section > .task-list {
+	padding-top: 1.65rem;
+}
+
 .task-item {
 	background: rgba(255, 255, 255, 0.15);
 	border-radius: 6px;
@@ -167,6 +172,10 @@
 
 .task-due-date.overdue {
 	color: #ff6b6b;
+}
+
+.task-due-date.no-due-date {
+	color: #ffffff;
 }
 
 .loading-state,

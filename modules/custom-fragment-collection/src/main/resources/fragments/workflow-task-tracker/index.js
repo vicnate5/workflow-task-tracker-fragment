@@ -577,6 +577,7 @@
 		
 		const dueDate = dueDateValue ? formatDueDate(dueDateValue) : 'No due date';
 		const isOverdue = dueDateValue && new Date(dueDateValue) < new Date();
+		const hasNoDueDate = !dueDateValue || dueDate === 'No due date';
 
 		// Get asset information
 		const assetType = getAssetTypeLabel(task.objectReviewed?.assetType || task.assetType || 'Unknown');
@@ -600,7 +601,7 @@
 				</div>
 				<div class="task-meta-item">
 					<span class="task-meta-label">Due Date:</span>
-					<span class="task-meta-value task-due-date ${isOverdue ? 'overdue' : ''}">${dueDate}</span>
+					<span class="task-meta-value task-due-date ${isOverdue ? 'overdue' : ''} ${hasNoDueDate ? 'no-due-date' : ''}">${dueDate}</span>
 				</div>
 			</div>
 		`;
