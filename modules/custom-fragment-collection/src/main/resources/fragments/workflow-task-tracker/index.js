@@ -186,14 +186,29 @@
 								completedToShow = completedTasks.slice(0, remainingSlots);
 							}
 							
+							// Determine which section should show "View More"
+							// If pending has overflow, show on pending; otherwise if total has overflow, show on completed
+							const showViewMoreOnPending = hasMoreTotal && pendingTasks.length > maxTotalTasks;
+							const showViewMoreOnCompleted = hasMoreTotal && pendingTasks.length <= maxTotalTasks && completedTasks.length > 0;
+							
+							// Hide completed section if pending overflows (all 5 slots go to pending)
+							if (pendingTasks.length > maxTotalTasks && completedSubsection) {
+								completedSubsection.style.display = 'none';
+							} else if (completedSubsection) {
+								completedSubsection.style.display = 'block';
+							}
+							
 							// Display with individual limits disabled, but track total for "View More"
 							// Show empty message for pending if no pending tasks but there are completed tasks
 							if (pendingToShow.length === 0 && completedToShow.length > 0) {
 								showEmpty(pendingContainer, 'No workflow tasks are currently pending.');
 							} else {
-								displayTasksWithLimit(pendingContainer, pendingToShow, hasMoreTotal && (pendingToShow.length + completedToShow.length >= maxTotalTasks), type, totalTasks, maxTotalTasks);
+								displayTasksWithLimit(pendingContainer, pendingToShow, showViewMoreOnPending, type, totalTasks, maxTotalTasks);
 							}
-							displayTasksWithLimit(completedContainer, completedToShow, false, type, totalTasks, maxTotalTasks);
+							// Only display completed if pending doesn't overflow
+							if (pendingTasks.length <= maxTotalTasks) {
+								displayTasksWithLimit(completedContainer, completedToShow, showViewMoreOnCompleted, type, totalTasks, maxTotalTasks);
+							}
 						}
 					}
 				}
@@ -362,6 +377,18 @@
 							completedToShow = completedTasks.slice(0, remainingSlots);
 						}
 						
+						// Determine which section should show "View More"
+						// If pending has overflow, show on pending; otherwise if total has overflow, show on completed
+						const showViewMoreOnPending = hasMoreTotal && pendingTasks.length > maxTotalTasks;
+						const showViewMoreOnCompleted = hasMoreTotal && pendingTasks.length <= maxTotalTasks && completedTasks.length > 0;
+						
+						// Hide completed section if pending overflows (all 5 slots go to pending)
+						if (pendingTasks.length > maxTotalTasks && completedSubsection) {
+							completedSubsection.style.display = 'none';
+						} else if (completedSubsection) {
+							completedSubsection.style.display = 'block';
+						}
+						
 						// Display with individual limits disabled, but track total for "View More"
 						// Show empty message for pending if no pending tasks but there are completed tasks
 						const pendingArray = Array.isArray(pendingToShow) ? pendingToShow : [];
@@ -369,9 +396,12 @@
 						if (pendingArray.length === 0 && completedArray.length > 0) {
 							showEmpty(pendingContainer, 'No workflow tasks are currently pending.');
 						} else {
-							displayTasksWithLimit(pendingContainer, pendingArray, hasMoreTotal && (pendingArray.length + completedArray.length >= maxTotalTasks), type, totalTasks, maxTotalTasks);
+							displayTasksWithLimit(pendingContainer, pendingArray, showViewMoreOnPending, type, totalTasks, maxTotalTasks);
 						}
-						displayTasksWithLimit(completedContainer, completedArray, false, type, totalTasks, maxTotalTasks);
+						// Only display completed if pending doesn't overflow
+						if (pendingTasks.length <= maxTotalTasks) {
+							displayTasksWithLimit(completedContainer, completedArray, showViewMoreOnCompleted, type, totalTasks, maxTotalTasks);
+						}
 					}
 				}
 			}
@@ -445,15 +475,30 @@
 					completedToShow = completedTasks.slice(0, remainingSlots);
 				}
 				
+				// Determine which section should show "View More"
+				// If pending has overflow, show on pending; otherwise if total has overflow, show on completed
+				const showViewMoreOnPending = hasMoreTotal && pendingTasks.length > maxTotalTasks;
+				const showViewMoreOnCompleted = hasMoreTotal && pendingTasks.length <= maxTotalTasks && completedTasks.length > 0;
+				
+				// Hide completed section if pending overflows (all 5 slots go to pending)
+				if (pendingTasks.length > maxTotalTasks && completedSubsection) {
+					completedSubsection.style.display = 'none';
+				} else if (completedSubsection) {
+					completedSubsection.style.display = 'block';
+				}
+				
 				// Show empty message for pending if no pending tasks but there are completed tasks
 				const pendingArray = Array.isArray(pendingToShow) ? pendingToShow : [];
 				const completedArray = Array.isArray(completedToShow) ? completedToShow : [];
 				if (pendingArray.length === 0 && completedArray.length > 0) {
 					showEmpty(pendingContainer, 'No workflow tasks are currently pending.');
 				} else {
-					displayTasksWithLimit(pendingContainer, pendingArray, hasMoreTotal && (pendingArray.length + completedArray.length >= maxTotalTasks), type, totalTasks, maxTotalTasks);
+					displayTasksWithLimit(pendingContainer, pendingArray, showViewMoreOnPending, type, totalTasks, maxTotalTasks);
 				}
-				displayTasksWithLimit(completedContainer, completedArray, false, type, totalTasks, maxTotalTasks);
+				// Only display completed if pending doesn't overflow
+				if (pendingTasks.length <= maxTotalTasks) {
+					displayTasksWithLimit(completedContainer, completedArray, showViewMoreOnCompleted, type, totalTasks, maxTotalTasks);
+				}
 			}
 		});
 	}
