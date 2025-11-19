@@ -694,28 +694,85 @@
 		if (!dateString) return 'No due date';
 		
 		try {
-			const date = new Date(dateString);
+			const themeDisplay = Liferay.ThemeDisplay;
+			
+			// Parse the date string - Liferay API typically returns dates in UTC (ISO format with Z)
+			// We need to convert to the user's timezone (from Liferay settings, not browser)
+			let date = new Date(dateString);
+			
+			// Check if date is valid
+			if (isNaN(date.getTime())) {
+				return 'Invalid date';
+			}
+			
+			// Get user's timezone from Liferay ThemeDisplay
+			// Liferay stores dates in UTC but displays them in user's configured timezone
+			let timeZone = undefined;
+			let locale = 'en-US';
+			
+			if (themeDisplay) {
+				// Get locale
+				if (themeDisplay.getLanguageId) {
+					const languageId = themeDisplay.getLanguageId();
+					locale = languageId.replace('_', '-');
+				}
+				
+				// Try to get timezone from ThemeDisplay
+				// Note: ThemeDisplay.getTimeZone() might not be available in JavaScript
+				// But we can try to get it from user preferences or use a workaround
+				if (themeDisplay.getTimeZone) {
+					timeZone = themeDisplay.getTimeZone();
+				} else if (themeDisplay.getTimeZoneId) {
+					timeZone = themeDisplay.getTimeZoneId();
+				}
+			}
+			
+			// If we don't have Liferay timezone, check if the date string has timezone info
+			// If it's UTC (ends with Z), JavaScript Date will convert to browser timezone
+			// But we want to match Liferay's timezone, which might be different
+			// For now, use browser timezone but log for debugging
+			if (!timeZone) {
+				console.debug('No timezone from ThemeDisplay, using browser timezone. Date:', {
+					original: dateString,
+					parsedUTC: date.toISOString(),
+					parsedLocal: date.toString(),
+					browserTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+				});
+			}
+			
 			const now = new Date();
-			// Reset time to midnight for accurate day comparison
+			
+			// Reset time to midnight for accurate day comparison (using local timezone)
 			const dateMidnight = new Date(date.getFullYear(), date.getMonth(), date.getDate());
 			const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 			const diffMs = dateMidnight - nowMidnight;
 			const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
+			// Format time using user's locale and timezone
+			// If timeZone is undefined, toLocaleTimeString uses browser's timezone
+			const timeString = date.toLocaleTimeString(locale, { 
+				hour: 'numeric', 
+				minute: '2-digit',
+				hour12: true,
+				timeZone: timeZone // Use Liferay timezone if available, otherwise browser timezone
+			});
+
 			if (diffDays === 0) {
-				return 'Today';
+				return 'Today at ' + timeString;
 			} else if (diffDays === 1) {
-				return 'Tomorrow';
+				return 'Tomorrow at ' + timeString;
 			} else if (diffDays === -1) {
-				return 'Yesterday';
+				return 'Yesterday at ' + timeString;
 			} else if (diffDays > 1 && diffDays < 7) {
-				return 'In ' + diffDays + ' days';
+				return 'In ' + diffDays + ' days at ' + timeString;
 			} else if (diffDays < 0 && diffDays > -7) {
-				return Math.abs(diffDays) + ' days ago';
+				return Math.abs(diffDays) + ' days ago at ' + timeString;
 			} else {
-				return date.toLocaleDateString();
+				// For dates more than 7 days away, show full date and time using user's locale
+				return date.toLocaleDateString(locale, { timeZone: timeZone }) + ' at ' + timeString;
 			}
 		} catch (e) {
+			console.error('Error formatting due date:', e, dateString);
 			return dateString;
 		}
 	}
