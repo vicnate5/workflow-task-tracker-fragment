@@ -556,8 +556,27 @@
 		
 		// Format dates
 		const lastActivityDate = formatDate(task.dateModified || task.dateCreated);
-		const dueDate = task.dueDate ? formatDate(task.dueDate) : 'No due date';
-		const isOverdue = task.dueDate && new Date(task.dueDate) < new Date();
+		// Check multiple possible fields for due date (including nested fields)
+		const dueDateValue = task.dueDate || 
+		                     task.dateDue || 
+		                     task.dueDateValue || 
+		                     task.dueDateTime || 
+		                     task.dateDueDate ||
+		                     task.workflowInstance?.dateDue ||
+		                     task.workflowInstance?.dueDate;
+		
+		// Log task object to debug if due date is not found
+		if (!dueDateValue) {
+			console.debug('Task object (checking for due date):', {
+				id: task.id,
+				label: task.label,
+				availableFields: Object.keys(task).filter(key => key.toLowerCase().includes('due') || key.toLowerCase().includes('date')),
+				workflowInstanceFields: task.workflowInstance ? Object.keys(task.workflowInstance).filter(key => key.toLowerCase().includes('due') || key.toLowerCase().includes('date')) : null
+			});
+		}
+		
+		const dueDate = dueDateValue ? formatDueDate(dueDateValue) : 'No due date';
+		const isOverdue = dueDateValue && new Date(dueDateValue) < new Date();
 
 		// Get asset information
 		const assetType = getAssetTypeLabel(task.objectReviewed?.assetType || task.assetType || 'Unknown');
@@ -663,6 +682,36 @@
 				return 'Yesterday';
 			} else if (diffDays < 7) {
 				return diffDays + ' days ago';
+			} else {
+				return date.toLocaleDateString();
+			}
+		} catch (e) {
+			return dateString;
+		}
+	}
+
+	function formatDueDate(dateString) {
+		if (!dateString) return 'No due date';
+		
+		try {
+			const date = new Date(dateString);
+			const now = new Date();
+			// Reset time to midnight for accurate day comparison
+			const dateMidnight = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+			const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+			const diffMs = dateMidnight - nowMidnight;
+			const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+			if (diffDays === 0) {
+				return 'Today';
+			} else if (diffDays === 1) {
+				return 'Tomorrow';
+			} else if (diffDays === -1) {
+				return 'Yesterday';
+			} else if (diffDays > 1 && diffDays < 7) {
+				return 'In ' + diffDays + ' days';
+			} else if (diffDays < 0 && diffDays > -7) {
+				return Math.abs(diffDays) + ' days ago';
 			} else {
 				return date.toLocaleDateString();
 			}
