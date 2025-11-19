@@ -123,8 +123,16 @@
 				// If no tasks, show friendly message instead of error
 				if (!tasks || tasks.length === 0) {
 					showEmpty(pendingContainer, 'No workflow tasks are currently assigned.');
-					if (completedContainer) {
-						showEmpty(completedContainer, 'No completed tasks.');
+					// Hide completed subsection when there are no tasks at all
+					if (completedSubsection) {
+						completedSubsection.style.display = 'none';
+					}
+					// Hide pending subsection title when there are no tasks
+					if (pendingSubsection) {
+						const pendingTitle = pendingSubsection.querySelector('.subsection-title');
+						if (pendingTitle) {
+							pendingTitle.style.display = 'none';
+						}
 					}
 				} else {
 					// For "assigned-to-roles", show all tasks (no completed section)
@@ -146,18 +154,16 @@
 							completedSubsection.style.display = 'block';
 						}
 						
-						// Hide pending subsection title if no completed tasks (show all in one list)
-						if (completedTasks.length === 0 && pendingSubsection) {
-							const pendingTitle = pendingSubsection.querySelector('.subsection-title');
-							if (pendingTitle) {
-								pendingTitle.style.display = 'none';
-							}
-							// Show all tasks in pending container (with 5 limit)
-							displayTasks(pendingContainer, tasks, true, type);
-							if (completedContainer) {
-								showEmpty(completedContainer, '');
-							}
-						} else {
+					// Hide pending subsection title if no completed tasks (show all in one list)
+					if (completedTasks.length === 0 && pendingSubsection) {
+						const pendingTitle = pendingSubsection.querySelector('.subsection-title');
+						if (pendingTitle) {
+							pendingTitle.style.display = 'none';
+						}
+						// Show all tasks in pending container (with 5 limit)
+						displayTasks(pendingContainer, tasks, true, type);
+						// Don't show empty state in completed container, subsection is already hidden
+					} else {
 							// Show pending and completed separately with combined limit of 5
 							if (pendingSubsection) {
 								const pendingTitle = pendingSubsection.querySelector('.subsection-title');
@@ -210,8 +216,16 @@
 				// If it's a 404 or empty response, show friendly message
 				if (error.message && (error.message.includes('404') || error.message.includes('NOT_FOUND'))) {
 					showEmpty(pendingContainer, 'No workflow tasks are currently assigned.');
-					if (completedContainer) {
-						showEmpty(completedContainer, 'No completed tasks.');
+					// Hide completed subsection when there are no tasks at all
+					if (completedSubsection) {
+						completedSubsection.style.display = 'none';
+					}
+					// Hide pending subsection title when there are no tasks
+					if (pendingSubsection) {
+						const pendingTitle = pendingSubsection.querySelector('.subsection-title');
+						if (pendingTitle) {
+							pendingTitle.style.display = 'none';
+						}
 					}
 				} else if (error.message && (error.message.includes('401') || error.message.includes('403') || error.message.includes('Unauthorized') || error.message.includes('Forbidden'))) {
 					// Authentication/authorization errors - likely guest user
@@ -286,8 +300,16 @@
 			const filteredTasks = filterTasksByType(tasks, type, themeDisplay);
 			if (!filteredTasks || filteredTasks.length === 0) {
 				showEmpty(pendingContainer, 'No workflow tasks are currently assigned.');
-				if (completedContainer) {
-					showEmpty(completedContainer, 'No completed tasks.');
+				// Hide completed subsection when there are no tasks at all
+				if (completedSubsection) {
+					completedSubsection.style.display = 'none';
+				}
+				// Hide pending subsection title when there are no tasks
+				if (pendingSubsection) {
+					const pendingTitle = pendingSubsection.querySelector('.subsection-title');
+					if (pendingTitle) {
+						pendingTitle.style.display = 'none';
+					}
 				}
 			} else {
 				// For "assigned-to-roles", show all tasks (no completed section)
@@ -316,9 +338,7 @@
 							pendingTitle.style.display = 'none';
 						}
 						displayTasks(pendingContainer, Array.isArray(filteredTasks) ? filteredTasks : [], true, type);
-						if (completedContainer) {
-							showEmpty(completedContainer, '');
-						}
+						// Don't show empty state in completed container, subsection is already hidden
 					} else {
 						// Show pending and completed separately with combined limit of 5
 						if (pendingSubsection) {
@@ -391,7 +411,10 @@
 			const filteredTasks = filterTasksByType(allTasks, type, themeDisplay);
 			if (!filteredTasks || filteredTasks.length === 0) {
 				showEmpty(pendingContainer, 'No workflow tasks are currently assigned.');
-				showEmpty(completedContainer, 'No completed tasks.');
+				// Hide completed subsection if no tasks at all
+				if (completedSubsection) {
+					completedSubsection.style.display = 'none';
+				}
 			} else {
 				// Separate tasks by completed status with combined limit of 5
 				const pendingTasks = filteredTasks.filter(function(task) {
@@ -400,6 +423,13 @@
 				const completedTasks = filteredTasks.filter(function(task) {
 					return task.completed === true;
 				});
+				
+				// Hide completed subsection if no completed tasks
+				if (completedTasks.length === 0 && completedSubsection) {
+					completedSubsection.style.display = 'none';
+				} else if (completedSubsection) {
+					completedSubsection.style.display = 'block';
+				}
 				
 				// Apply combined limit of 5 tasks total across both sections
 				const maxTotalTasks = 5;
