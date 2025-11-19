@@ -1,0 +1,5 @@
+Bundle-Name: Workflow Task Tracker
+Bundle-SymbolicName: com.liferay.fragment.collection.workflow.task.tracker
+Bundle-Version: 1.0.0
+-dsannotations-options: inherit
+

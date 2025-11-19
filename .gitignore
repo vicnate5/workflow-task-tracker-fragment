@@ -1,28 +1,38 @@
-**/*.iml
-**/.ivy
-**/.classpath
-**/.project
-**/.sass-cache
-**/.settings
-**/bin
-**/build
-**/build_gradle
-**/dist
-**/node_modules
-**/node_modules_cache
-**/test-coverage
-**/tmp
-**/.web_bundle_build
-.gradle
-.idea
-/bundles
-/gradle-*.properties
-/plugins-sdk/**/classes
-/plugins-sdk/**/ivy.xml.MD5
-/plugins-sdk/**/liferay-hook.xml.processed
-/plugins-sdk/build.*.properties
-/plugins-sdk/dependencies/**/*.jar
-/plugins-sdk/dist
-/plugins-sdk/lib
-test-results
-**/*.zip
+# OSGi
+*.jar
+*.war
+*.zip
+!gradle/wrapper/gradle-wrapper.jar
+
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.classpath
+.project
+.settings/
+.vscode/
+
+# Node
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
+
+# Environment
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db

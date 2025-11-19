@@ -5,7 +5,7 @@ dependencies {
 }
 
 task createFragmentZip(type: Zip) {
-	archiveFileName = "custom-fragment-collection.zip"
+	archiveFileName = "workflow-task-tracker.zip"
 	destinationDirectory = file("$projectDir")
 	
 	from("src/main/resources") {

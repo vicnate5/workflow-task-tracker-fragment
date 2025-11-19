@@ -4,7 +4,7 @@
  * These tests assume a Jest environment with jsdom.
  * Example command (once Jest is installed and configured):
  *
- *   npx jest modules/custom-fragment-collection/src/test/js/workflow-task-tracker.test.js
+ *   npx jest modules/workflow-task-tracker/src/test/js/workflow-task-tracker.test.js
  */
 
 // Load the fragment script so that it attaches helpers to window.WorkflowTaskTracker

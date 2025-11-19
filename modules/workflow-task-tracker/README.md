@@ -1,11 +1,11 @@
-# Custom Fragment Collection
+# Workflow Task Tracker
 
-This module contains custom fragments for Liferay DXP that can be used in page building.
+This module contains the Workflow Task Tracker fragment for Liferay DXP that can be used in page building.
 
 ## Structure
 
 ```
-custom-fragment-collection/
+workflow-task-tracker/
 ├── build.gradle              # Gradle build configuration
 ├── bnd.bnd                   # OSGi bundle configuration
 └── src/main/resources/
@@ -33,43 +33,40 @@ A workflow task tracking component with:
 **Editable Elements:**
 - Title (text)
 - Description (rich text)
-- Action button (link)
-- Image (image)
 
 **Configuration Options:**
 - Background gradient
-- Content alignment (left, center, right)
 
 ## Building and Deploying
 
 1. Build the module:
    ```bash
-   ./gradlew :modules:custom-fragment-collection:build
+   ./gradlew :modules:workflow-task-tracker:build
    ```
 
 2. Deploy to Liferay DXP:
    ```bash
-   ./gradlew :modules:custom-fragment-collection:deploy
+   ./gradlew :modules:workflow-task-tracker:deploy
    ```
 
    Or copy the generated JAR from `build/libs/` to your Liferay DXP `deploy` folder.
 
 3. Create a ZIP file for import:
    ```bash
-   ./gradlew :modules:custom-fragment-collection:createFragmentZip
+   ./gradlew :modules:workflow-task-tracker:createFragmentZip
    ```
    Or manually:
    ```bash
-   cd modules/custom-fragment-collection/src/main/resources
-   zip -r ../../../../custom-fragment-collection.zip fragments/
+   cd modules/workflow-task-tracker/src/main/resources
+   zip -r ../../../../workflow-task-tracker.zip fragments/
    ```
-   This creates `custom-fragment-collection.zip` in the module root directory.
+   This creates `workflow-task-tracker.zip` in the module root directory.
 
 4. Import the fragment collection in the UI:
    - Navigate to **Design** → **Fragments**
    - Click the **Actions** button (three dots) on the Fragments sets section
    - Select **Import**
-   - Choose **Upload** and select the `custom-fragment-collection.zip` file
+   - Choose **Upload** and select the `workflow-task-tracker.zip` file
    - Click **Import**
    - The collection will now appear in your fragments list
 
@@ -77,7 +74,7 @@ A workflow task tracking component with:
 
 1. Navigate to any page in your site
 2. Click **Edit** to enter page editing mode
-3. In the **Fragments and Widgets** panel, find **Custom Fragment Collection**
+3. In the **Fragments and Widgets** panel, find **Workflow Task Tracker**
 4. Drag the **Workflow Task Tracker** fragment onto your page
 5. Click on the fragment to edit its content and configuration
 
@@ -93,4 +90,3 @@ To create additional fragments:
    - `index.js` - JavaScript (optional)
    - `index.json` - Configuration schema (optional)
 3. Rebuild and redeploy the module
-
