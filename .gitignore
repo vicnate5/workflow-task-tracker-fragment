@@ -8,6 +8,8 @@
 .gradle/
 build/
 !gradle/wrapper/gradle-wrapper.jar
+gradle-local.properties
+bundles/
 
 # IDE
 .idea/
